@@ -2,13 +2,489 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f7f5ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111413" media="(prefers-color-scheme: dark)">
 <title>Traduzione in diretta</title>
-<style>body{font:18px/1.5 system-ui,sans-serif;max-width:32rem;margin:20vh auto;padding:0 20px;text-align:center}</style>
+<style>
+  :root {
+    --fs: 20px;
+    --bg: #f7f5ef; --surface: #ffffff; --text: #1b1f1d; --muted: #5d6661;
+    --line: #e3e0d6; --accent: #1f6b4f; --accent-soft: #e4efe9;
+    --warn-bg: #fff4d6; --warn-text: #6b4e00;
+    --ok: #1f8a5b; --wait: #c98a00; --off: #b3392f;
+  }
+  :root[data-theme="dark"] {
+    --bg: #111413; --surface: #1a1e1c; --text: #e9ece9; --muted: #9aa59f;
+    --line: #2a302d; --accent: #6fcf9f; --accent-soft: #1d2b25;
+    --warn-bg: #2b2412; --warn-text: #e8c96a;
+    --ok: #4cc38a; --wait: #e0a72a; --off: #ef6a5f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111413; --surface: #1a1e1c; --text: #e9ece9; --muted: #9aa59f;
+      --line: #2a302d; --accent: #6fcf9f; --accent-soft: #1d2b25;
+      --warn-bg: #2b2412; --warn-text: #e8c96a;
+      --ok: #4cc38a; --wait: #e0a72a; --off: #ef6a5f;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+    padding: calc(env(safe-area-inset-top) + 10px) 16px 0;
+  }
+  .bar { display: flex; align-items: center; gap: 12px; max-width: 760px; margin: 0 auto; }
+  .titolo { flex: 1; min-width: 0; }
+  .titolo h1 { font-size: 17px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stato { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--wait); flex: none; }
+  .stato[data-s="ok"] .dot { background: var(--ok); }
+  .stato[data-s="off"] .dot { background: var(--off); animation: pulse 1.2s infinite; }
+  .stato[data-s="wait"] .dot { animation: pulse 1.2s infinite; }
+  .stato[data-s="fine"] .dot { background: var(--muted); }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .btn-imp {
+    border: 1px solid var(--line); background: var(--surface); border-radius: 999px;
+    height: 40px; min-width: 52px; padding: 0 14px; font-weight: 600;
+  }
+  .avviso {
+    max-width: 760px; margin: 10px auto 0; padding: 7px 12px;
+    background: var(--warn-bg); color: var(--warn-text);
+    border-radius: 10px 10px 0 0; font-size: 13px; line-height: 1.35;
+  }
+
+  main {
+    max-width: 760px; margin: 0 auto;
+    padding: 8px 16px calc(env(safe-area-inset-bottom) + 96px);
+  }
+  .vuoto { color: var(--muted); text-align: center; margin-top: 30vh; font-size: 17px; }
+  .blocco { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .blocco:last-of-type { border-bottom: 0; }
+  .it { font-size: var(--fs); line-height: 1.55; margin: 0; }
+  .ar {
+    font-family: "Noto Naskh Arabic", "Geeza Pro", "Traditional Arabic", "Arial", serif;
+    font-size: calc(var(--fs) * .85); line-height: 1.8; color: var(--muted);
+    margin: 6px 0 0; direction: rtl; text-align: right;
+  }
+  .no-ar .ar { display: none; }
+  .blocco.ultimo .it { color: var(--text); }
+  .blocco:not(.ultimo) .it { color: color-mix(in srgb, var(--text) 82%, var(--bg)); }
+  .blocco.nuovo { animation: entra .35s ease-out; }
+  @keyframes entra { from { opacity: 0; transform: translateY(6px); } }
+  .fine-evento {
+    text-align: center; color: var(--muted); margin: 28px 0 0; font-size: 15px;
+  }
+
+  .giu {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: calc(env(safe-area-inset-bottom) + 20px);
+    border: 0; border-radius: 999px; padding: 12px 20px;
+    background: var(--accent); color: var(--bg); font-weight: 600;
+    box-shadow: 0 4px 16px rgb(0 0 0 / .25); display: none;
+  }
+  .giu.visibile { display: block; }
+
+  .velo { position: fixed; inset: 0; background: rgb(0 0 0 / .35); z-index: 20; display: none; }
+  .pannello {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 21;
+    background: var(--surface); border-radius: 18px 18px 0 0;
+    padding: 18px 20px calc(env(safe-area-inset-bottom) + 20px);
+    max-width: 760px; margin: 0 auto;
+    transform: translateY(105%); transition: transform .25s ease;
+  }
+  .aperto .velo { display: block; }
+  .aperto .pannello { transform: none; }
+  .pannello h2 { font-size: 16px; margin: 0 0 14px; }
+  .riga { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .riga label, .riga > span { font-size: 15px; }
+  .gruppo { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .gruppo button { border: 0; background: transparent; padding: 9px 14px; min-width: 44px; }
+  .gruppo button + button { border-left: 1px solid var(--line); }
+  .gruppo button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .gruppo output { padding: 9px 4px; min-width: 44px; text-align: center; border-left: 1px solid var(--line); border-right: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .switch { position: relative; width: 50px; height: 30px; flex: none; }
+  .switch input { opacity: 0; width: 100%; height: 100%; margin: 0; position: absolute; cursor: pointer; }
+  .switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--line); transition: background .2s; pointer-events: none; }
+  .switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 3px rgb(0 0 0 / .3); }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::after { transform: translateX(20px); }
+  .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .chiudi { width: 100%; margin-top: 10px; padding: 12px; border: 0; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .link-parere { width: 100%; margin-top: 8px; padding: 10px; border: 0; background: none; color: var(--muted); text-decoration: underline; }
+
+  #parere {
+    max-width: 760px; margin: -72px auto 0; padding: 0 16px calc(env(safe-area-inset-bottom) + 96px);
+  }
+  .scheda-parere { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+  .scheda-parere h2 { font-size: 18px; margin: 0 0 4px; }
+  .scheda-parere .sotto { color: var(--muted); font-size: 14px; margin: 0 0 8px; }
+  .domanda { border: 0; margin: 14px 0 0; padding: 0; }
+  .domanda legend { font-size: 15px; font-weight: 600; margin-bottom: 8px; padding: 0; }
+  .scelte { display: flex; gap: 8px; flex-wrap: wrap; }
+  .scelte label { flex: 1 1 0; min-width: 88px; }
+  .scelte input { position: absolute; opacity: 0; pointer-events: none; }
+  .scelte span {
+    display: block; text-align: center; padding: 11px 8px; border-radius: 10px;
+    border: 1px solid var(--line); font-size: 15px; cursor: pointer;
+  }
+  .scelte input:checked + span { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .scelte input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .scheda-parere textarea {
+    width: 100%; min-height: 76px; margin-top: 8px; padding: 10px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; resize: vertical;
+  }
+  .invia { width: 100%; margin-top: 14px; padding: 13px; border: 0; border-radius: 12px; background: var(--accent); color: var(--bg); font-weight: 600; }
+  .invia:disabled { opacity: .5; }
+  .errore-parere { color: var(--off); font-size: 14px; margin: 8px 0 0; }
+  .grazie { text-align: center; font-size: 17px; margin: 0; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
 </head>
 <body>
-<h1>Traduzione in diretta</h1>
-<p>La pagina è in preparazione: torna qui all'inizio del discorso.</p>
+<header>
+  <div class="bar">
+    <div class="titolo">
+      <h1 id="evento">Traduzione in diretta</h1>
+      <div class="stato" id="stato" data-s="wait" role="status" aria-live="polite">
+        <span class="dot"></span><span id="stato-testo">Connessione…</span>
+      </div>
+    </div>
+    <button class="btn-imp" id="apri-imp" aria-label="Impostazioni di lettura">Aa</button>
+  </div>
+  <div class="avviso">Traduzione automatica dall'arabo: può contenere errori. Fa fede il discorso originale.</div>
+</header>
+
+<main id="testo" aria-live="polite">
+  <p class="vuoto" id="vuoto">In attesa che inizi il discorso…</p>
+</main>
+
+<section id="parere" hidden>
+  <form class="scheda-parere" id="form-parere">
+    <h2>Com'è andata la traduzione?</h2>
+    <p class="sotto">Quattro domande, anonime: ci aiutano a migliorarla.</p>
+    <div id="domande"></div>
+    <label class="domanda" for="commento" style="display:block;margin-top:14px">
+      <span style="font-weight:600;font-size:15px">Vuoi aggiungere qualcosa? (facoltativo)</span>
+    </label>
+    <textarea id="commento" maxlength="500"></textarea>
+    <button class="invia" id="invia" type="submit" disabled>Invia</button>
+    <p class="errore-parere" id="errore-parere" hidden></p>
+  </form>
+</section>
+
+<button class="giu" id="giu">↓ Testo nuovo</button>
+
+<div class="velo" id="velo"></div>
+<section class="pannello" id="pannello" role="dialog" aria-label="Impostazioni" aria-modal="true">
+  <h2>Impostazioni di lettura</h2>
+  <div class="riga">
+    <span>Dimensione testo</span>
+    <div class="gruppo">
+      <button id="meno" aria-label="Testo più piccolo">A−</button>
+      <output id="dim">20</output>
+      <button id="piu" aria-label="Testo più grande">A+</button>
+    </div>
+  </div>
+  <div class="riga">
+    <span>Tema</span>
+    <div class="gruppo" id="tema">
+      <button data-v="auto">Auto</button>
+      <button data-v="light">Chiaro</button>
+      <button data-v="dark">Scuro</button>
+    </div>
+  </div>
+  <div class="riga">
+    <label for="mostra-ar">Mostra l'arabo</label>
+    <div class="switch"><input type="checkbox" id="mostra-ar"><span></span></div>
+  </div>
+  <button class="chiudi" id="chiudi">Fatto</button>
+  <button class="link-parere" id="link-parere" hidden>Lascia un parere sulla traduzione</button>
+</section>
+
+<script src="https://cdn.ably.com/lib/ably.min-2.js"></script>
+<script>window.TRADUTTORE = {"ably": {"chiave": "9A99Jw.7ZexAg:qkGIgz1_44yv1qfQf0xLsEfdICKqr85Rza15LLIcG1k", "canale": "traduzione:diretta"}};</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+
+// ---------- Impostazioni (salvate sul telefono) ----------
+const KEY = "traduttore.impostazioni";
+const imp = Object.assign({ fs: 20, tema: "auto", ar: true },
+  JSON.parse(localStorage.getItem(KEY) || "{}"));
+
+function applica() {
+  imp.fs = Math.min(36, Math.max(14, imp.fs));
+  document.documentElement.style.setProperty("--fs", imp.fs + "px");
+  $("dim").textContent = imp.fs;
+  if (imp.tema === "auto") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = imp.tema;
+  for (const b of $("tema").children) b.setAttribute("aria-pressed", b.dataset.v === imp.tema);
+  document.body.classList.toggle("no-ar", !imp.ar);
+  $("mostra-ar").checked = imp.ar;
+  localStorage.setItem(KEY, JSON.stringify(imp));
+}
+function conservaPosizione(fn) {
+  // Cambiando dimensione o arabo il testo si sposta: chi era in fondo resta in fondo
+  const fondo = inFondo();
+  fn(); applica();
+  if (fondo) vaiInFondo();
+}
+$("meno").onclick = () => conservaPosizione(() => imp.fs -= 2);
+$("piu").onclick = () => conservaPosizione(() => imp.fs += 2);
+$("tema").onclick = e => { if (e.target.dataset.v) { imp.tema = e.target.dataset.v; applica(); } };
+$("mostra-ar").onchange = e => conservaPosizione(() => imp.ar = e.target.checked);
+const apri = v => document.body.classList.toggle("aperto", v);
+$("apri-imp").onclick = () => apri(true);
+$("chiudi").onclick = $("velo").onclick = () => apri(false);
+document.addEventListener("keydown", e => { if (e.key === "Escape") apri(false); });
+applica();
+
+// ---------- Scorrimento ----------
+// Scorre da solo solo se l'utente è già in fondo: se è risalito a rileggere, non lo disturba.
+const inFondo = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 120;
+const vaiInFondo = () => scrollTo({ top: document.documentElement.scrollHeight });
+addEventListener("scroll", () => { if (inFondo()) $("giu").classList.remove("visibile"); }, { passive: true });
+$("giu").onclick = () => { vaiInFondo(); $("giu").classList.remove("visibile"); };
+
+// ---------- Testo ----------
+let ultimoId = 0, idEvento = null, terminato = false;
+
+function svuota() {
+  $("testo").replaceChildren($("vuoto") || Object.assign(document.createElement("p"),
+    { className: "vuoto", id: "vuoto", textContent: "In attesa che inizi il discorso…" }));
+  $("vuoto").hidden = false;
+  $("parere").hidden = true;
+  ultimoId = 0;
+}
+
+function aggiungi(m) {
+  if (m.id < ultimoId) return;            // già ricevuto
+  const ultimo = document.querySelector(".blocco.ultimo");
+  if (m.id === ultimoId && ultimo) {      // la frase continua: il testo si aggiorna
+    const fondo = inFondo();
+    ultimo.querySelector(".it").textContent = m.it;
+    ultimo.querySelector(".ar").textContent = m.ar;
+    if (fondo) vaiInFondo();
+    return;
+  }
+  ultimoId = m.id;
+  const fondo = inFondo();
+  $("vuoto").hidden = true;
+  document.querySelector(".blocco.ultimo")?.classList.remove("ultimo");
+  const div = document.createElement("div");
+  div.className = "blocco ultimo nuovo";
+  const it = document.createElement("p"); it.className = "it"; it.textContent = m.it;
+  const ar = document.createElement("p"); ar.className = "ar"; ar.lang = "ar"; ar.textContent = m.ar;
+  // Detto già in italiano: niente riga doppia
+  const arabe = (m.ar.match(/[\u0600-\u06FF]/g) || []).length;
+  ar.hidden = arabe < 0.3 * (m.ar.match(/\p{L}/gu) || []).length;
+  div.append(it, ar);
+  $("testo").append(div);
+  if (fondo) vaiInFondo(); else $("giu").classList.add("visibile");
+}
+
+function fine() {
+  terminato = true;
+  stato("fine", "Evento terminato");
+  if (!document.querySelector(".fine-evento")) {
+    $("testo").append(Object.assign(document.createElement("p"),
+      { className: "fine-evento", id: "fine-ev", textContent: "— Fine dell'evento —" }));
+  }
+  mostraParere(false);
+}
+
+// ---------- Questionario ----------
+// Compare a fine evento (o dal pannello "Aa"), una volta per evento e telefono.
+const RISPOSTO = "traduttore.risposto";
+let questionario = null;   // domande dal server; null = non ancora chieste
+
+async function caricaQuestionario() {
+  if (ABLY) return { attivo: false };   // pagina su GitHub Pages: nessun server a cui rispondere
+  if (questionario) return questionario;
+  try {
+    const r = await fetch("/questionario");
+    questionario = r.ok ? await r.json() : { attivo: false };
+  } catch { questionario = null; return { attivo: false }; }
+  if (questionario.attivo) costruisciDomande(questionario.domande);
+  $("link-parere").hidden = !questionario.attivo || localStorage.getItem(RISPOSTO) === idEvento;
+  return questionario;
+}
+
+function costruisciDomande(domande) {
+  const box = $("domande");
+  box.replaceChildren();
+  for (const [chiave, d] of Object.entries(domande)) {
+    const fs = document.createElement("fieldset"); fs.className = "domanda";
+    fs.append(Object.assign(document.createElement("legend"), { textContent: d.testo }));
+    const scelte = document.createElement("div"); scelte.className = "scelte";
+    for (const [valore, etichetta] of Object.entries(d.opzioni)) {
+      const l = document.createElement("label");
+      const i = Object.assign(document.createElement("input"), { type: "radio", name: chiave, value: valore, required: true });
+      l.append(i, Object.assign(document.createElement("span"), { textContent: etichetta }));
+      scelte.append(l);
+    }
+    fs.append(scelte); box.append(fs);
+  }
+}
+
+async function mostraParere(scorri) {
+  if (localStorage.getItem(RISPOSTO) === idEvento) return;
+  const q = await caricaQuestionario();
+  if (!q.attivo) return;
+  const fondo = inFondo();
+  $("parere").hidden = false;
+  if (scorri) $("parere").scrollIntoView({ behavior: "smooth" });
+  else if (fondo) vaiInFondo();
+}
+
+$("link-parere").onclick = () => { apri(false); mostraParere(true); };
+$("form-parere").onchange = () => {
+  $("invia").disabled = !Object.keys(questionario?.domande || {})
+    .every(k => $("form-parere").querySelector(`input[name="${k}"]:checked`));
+};
+$("form-parere").onsubmit = async e => {
+  e.preventDefault();
+  const dati = { id_evento: idEvento, commento: $("commento").value };
+  for (const k of Object.keys(questionario.domande))
+    dati[k] = $("form-parere").querySelector(`input[name="${k}"]:checked`)?.value;
+  $("invia").disabled = true;
+  $("errore-parere").hidden = true;
+  try {
+    const r = await fetch("/questionario", { method: "POST",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify(dati) });
+    if (!r.ok) throw new Error(r.status);
+    localStorage.setItem(RISPOSTO, idEvento);
+    $("link-parere").hidden = true;
+    $("form-parere").replaceChildren(Object.assign(document.createElement("p"),
+      { className: "grazie", textContent: "Grazie, il tuo parere è stato inviato." }));
+  } catch {
+    $("errore-parere").textContent = "Invio non riuscito: controlla la connessione e riprova.";
+    $("errore-parere").hidden = false;
+    $("invia").disabled = false;
+  }
+};
+
+// ---------- Connessione ----------
+// Pagina pubblicata (GitHub Pages): window.TRADUTTORE.ably = {chiave, canale}, le frasi
+// arrivano da Ably. Pagina servita dal PC: WebSocket diretto al server.
+const ABLY = window.TRADUTTORE?.ably;
+
+// Un messaggio di un altro evento (sul canale Ably restano anche i precedenti)
+// azzera lo schermo, come un server riavviato.
+function cambiaEvento(m) {
+  if (!m.id_evento || m.id_evento === idEvento) return;
+  if (idEvento !== null) svuota();
+  idEvento = m.id_evento;
+  terminato = false;
+  $("fine-ev")?.remove();
+  if (m.evento) { $("evento").textContent = m.evento; document.title = m.evento + " · traduzione"; }
+}
+
+function connettiAbly() {
+  const client = new Ably.Realtime({ key: ABLY.chiave, echoMessages: false });
+  // rewind: chi arriva a metà riceve le ultime frasi (servono i messaggi persistenti sul canale)
+  const canale = client.channels.get(ABLY.canale, { params: { rewind: "100" } });
+  let primo = true;
+  canale.subscribe(msg => {
+    const m = { tipo: msg.name, ...msg.data };
+    cambiaEvento(m);
+    if (m.tipo === "blocco") { aggiungi(m); if (!terminato) stato("ok", "In diretta"); }
+    else if (m.tipo === "stato") stato("ok", "In diretta");
+    else if (m.tipo === "fine") fine();
+  });
+  // Caduta lunga: Ably non riesce a recuperare i messaggi persi. Si riparte con un
+  // collegamento nuovo, così il rewind li rimanda (i doppioni li scarta aggiungi()).
+  // Basta il permesso "subscribe".
+  canale.on("attached", c => {
+    if (primo) { primo = false; return; }
+    if (c.resumed) return;
+    client.connection.off();
+    client.close();
+    connettiAbly();
+  });
+  client.connection.on(c => {
+    if (c.current === "connected") { if (!terminato) stato(idEvento ? "ok" : "wait", idEvento ? "In diretta" : "In attesa dell'inizio"); }
+    else if (c.current === "connecting") stato("wait", "Connessione…");
+    else if (["disconnected", "suspended", "failed"].includes(c.current))
+      stato("off", navigator.onLine === false ? "Senza rete" : "Riconnessione…");
+  });
+}
+
+let ws = null, tentativi = 0, timerRiprova = null, guardia = null;
+
+function stato(s, testo) { $("stato").dataset.s = s; $("stato-testo").textContent = testo; }
+
+function connetti() {
+  clearTimeout(timerRiprova);
+  if (terminato || (ws && ws.readyState <= 1)) return;
+  stato("wait", tentativi ? "Riconnessione…" : "Connessione…");
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const q = `dopo=${ultimoId}` + (idEvento ? `&evento=${idEvento}` : "");
+  const sock = ws = new WebSocket(`${proto}://${location.host}/ws?${q}`);
+  sock.onmessage = e => { if (sock === ws) { sorveglia(); ricevi(JSON.parse(e.data)); } };
+  sock.onclose = () => { if (sock === ws) caduta(); };
+  sock.onerror = () => sock.close();
+}
+
+function ricevi(m) {
+  if (m.tipo === "stato") {
+    tentativi = 0;
+    if (m.id_evento !== idEvento) {        // nuovo evento o server riavviato
+      if (idEvento !== null) svuota();
+      idEvento = m.id_evento;
+    }
+    caricaQuestionario();   // mostra il link nel pannello se il questionario è attivo
+    $("evento").textContent = m.evento;
+    document.title = m.evento + " · traduzione";
+    stato("ok", "In diretta");
+  } else if (m.tipo === "blocco") {
+    aggiungi(m);
+  } else if (m.tipo === "fine") {
+    fine();
+    ws.close();
+  }
+}
+
+// Il server manda qualcosa almeno ogni 25 s: dopo 60 s di silenzio la
+// connessione è morta anche se il telefono non se n'è accorto.
+function sorveglia() {
+  clearTimeout(guardia);
+  guardia = setTimeout(() => { const s = ws; ws = null; s?.close(); caduta(); }, 60000);
+}
+
+function caduta() {
+  clearTimeout(guardia);
+  ws = null;
+  if (terminato) return;
+  stato("off", navigator.onLine === false ? "Senza rete" : "Riconnessione…");
+  // 1, 2, 4, 8 s… fino a 10 s, con un po' di casualità per non far
+  // ricollegare 200 telefoni nello stesso istante
+  const attesa = Math.min(10000, 1000 * 2 ** tentativi++) * (0.5 + Math.random() / 2);
+  timerRiprova = setTimeout(connetti, attesa);
+}
+
+if (ABLY) {
+  connettiAbly();   // Ably si ricollega da solo
+} else {
+  // Il telefono torna in rete o l'utente riapre la pagina: riprova subito
+  addEventListener("online", () => { tentativi = 0; connetti(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") { tentativi = 0; connetti(); }
+  });
+  connetti();
+}
+</script>
 </body>
 </html>
