@@ -213,7 +213,7 @@
   <button class="link-parere" id="link-parere" hidden>Lascia un parere sulla traduzione</button>
 </section>
 
-<script src="https://cdn.ably.com/lib/ably.min-2.js"></script>
+<script src="https://cdn.ably.com/lib/ably.min-3.js"></script>
 <script>window.TRADUTTORE = {"ably": {"chiave": "9A99Jw.7ZexAg:qkGIgz1_44yv1qfQf0xLsEfdICKqr85Rza15LLIcG1k", "canale": "traduzione:diretta"}};</script>
 <script>
 "use strict";
@@ -392,8 +392,17 @@ function cambiaEvento(m) {
   if (m.evento) { $("evento").textContent = m.evento; document.title = m.evento + " · traduzione"; }
 }
 
+// Ably conta i telefoni diversi in un mese: un id casuale e anonimo, sempre lo stesso,
+// evita che ogni apertura della pagina valga come un telefono nuovo.
+function idTelefono() {
+  const K = "traduttore.telefono";
+  let id = localStorage.getItem(K);
+  if (!id) localStorage.setItem(K, id = crypto.randomUUID());
+  return id;
+}
+
 function connettiAbly() {
-  const client = new Ably.Realtime({ key: ABLY.chiave, echoMessages: false });
+  const client = AblyPubSub.createClient({ key: ABLY.chiave, clientId: idTelefono() });
   // rewind: chi arriva a metà riceve le ultime frasi (servono i messaggi persistenti sul canale)
   const canale = client.channels.get(ABLY.canale, { params: { rewind: "100" } });
   let primo = true;
@@ -411,7 +420,7 @@ function connettiAbly() {
     if (primo) { primo = false; return; }
     if (c.resumed) return;
     client.connection.off();
-    client.close();
+    client.connection.close();
     connettiAbly();
   });
   client.connection.on(c => {
